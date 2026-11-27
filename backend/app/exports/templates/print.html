@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>МП «{{ project.name }}» — {{ version.label }}</title>
+<style>
+  @font-face { font-family: "MRKG"; src: url("{{ font_regular }}"); }
+  @font-face { font-family: "MRKG"; src: url("{{ font_bold }}"); font-weight: bold; }
+  @page { size: {{ paper }} {{ orientation }}; margin: 1cm 1cm 1.2cm 1cm;
+          @frame footer { -pdf-frame-content: footer; bottom: 0.4cm; margin-left: 1cm; margin-right: 1cm; height: 0.6cm; } }
+  body { font-family: "MRKG", "DejaVu Sans", Arial, sans-serif; font-size: {{ font_size }}pt; color: #111; }
+  h1 { font-size: {{ font_size + 5 }}pt; margin: 0 0 2pt 0; }
+  h2 { font-size: {{ font_size + 2 }}pt; margin: 10pt 0 3pt 0; }
+  .meta { margin: 0 0 4pt 0; }
+  .meta td { padding: 1pt 8pt 1pt 0; vertical-align: top; }
+  .muted { color: #555; }
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th, table.grid td { border: 0.5pt solid #999; padding: 1.5pt 3pt; }
+  table.grid th { background: #e8edf3; font-weight: bold; text-align: center; }
+  td.n { text-align: right; white-space: nowrap; }
+  tr.section td { background: #d5dfeb; font-weight: bold; }
+  tr.block td { background: #f1f4f8; font-weight: bold; }
+  tr.total td { font-weight: bold; background: #f7f7f7; }
+  tr.grand td { font-weight: bold; background: #e3e9f1; }
+  tr.cond td { color: #777; font-style: italic; }
+  .badge { font-weight: bold; }
+  .toolbar { padding: 8px; background: #f0f3f7; border-bottom: 1px solid #ccd; margin-bottom: 8px; font-family: Arial, sans-serif; font-size: 13px; }
+  .toolbar a, .toolbar button { margin-right: 10px; }
+  @media print { .toolbar { display: none; } }
+  .issues { color: #a33; }
+</style>
+</head>
+<body>
+{% macro total_row(label, t, cls) %}
+<tr class="{{ cls }}"><td colspan="3">{{ label }}</td>
+  <td class="n">{{ num(t.units) }}</td><td class="n">{{ num(t.budget) }}</td><td class="n">{{ dec(t.cpm) }}</td>
+  <td class="n">{{ num(t.reach) }}</td><td></td><td class="n">{{ dec(t.cpv) }}</td><td class="n">{{ num(t.views) }}</td>
+  <td class="n">{{ num(t.subsidized) }}</td><td class="n">{{ num(t.active) }}</td><td class="n">{{ num(t.views50) }}</td>
+  <td class="n">{{ pct(t.depth) }}</td>{% if has_mi %}<td class="n">{{ dec(t.media_index) }}</td>{% endif %}</tr>
+{% endmacro %}
+{% if toolbar %}
+<div class="toolbar">
+  <button onclick="window.print()">Печать</button>
+  Бумага:
+  {% for p in ["A4", "A3"] %}<a href="?paper={{ p }}&orientation={{ orientation }}&months={{ opt_months|int }}&kpi={{ opt_kpi|int }}">{{ p }}</a>{% endfor %}
+  Ориентация:
+  <a href="?paper={{ paper|upper }}&orientation=landscape&months={{ opt_months|int }}&kpi={{ opt_kpi|int }}">альбомная</a>
+  <a href="?paper={{ paper|upper }}&orientation=portrait&months={{ opt_months|int }}&kpi={{ opt_kpi|int }}">книжная</a>
+  <a href="pdf?paper={{ paper|upper }}&orientation={{ orientation }}&months={{ opt_months|int }}&kpi={{ opt_kpi|int }}">Скачать PDF</a>
+  <a href="xlsx">Скачать Excel</a>
+</div>
+{% endif %}
+
+<h1>Медиаплан «{{ project.name }}»</h1>
+<div class="muted">Версия «{{ version.label }}» · <span class="badge">{{ status_name }}</span>{% if version.approved_at %} {{ version.approved_at.strftime('%d.%m.%Y') }}{% endif %}{% if coef_set %} · Коэффициенты: {{ coef_set.title }}{% endif %}</div>
+<table class="meta">
+  <tr><td><b>Заказчик:</b> {{ project.customer or "—" }}</td>
+      <td><b>Период проекта:</b> {{ period(project.project_start, project.project_end) }}</td>
+      <td><b>Продвижение:</b> {{ period(version.promo_start, version.promo_end) }}</td>
+      <td><b>Субсидия:</b> {{ subsidy or "—" }}</td></tr>
+  <tr><td colspan="4"><b>ЦА:</b> {{ (project.target_audience or "—")|replace("\n", "; ") }}</td></tr>
+  <tr><td><b>Бюджет проекта:</b> {{ money(c.budget.project) }}</td>
+      <td><b>Бюджет маркетинг:</b> {{ money(c.budget.marketing) }}</td>
+      <td><b>Наружка:</b> {{ money(c.budget.outdoor) }}</td>
+      <td><b>Общий бюджет:</b> {{ money(c.budget.total) }}</td></tr>
+</table>
+
+<h2>Размещения</h2>
+<table class="grid">
+  <thead><tr>
+    <th style="width:15%">Канал / площадка</th><th style="width:9%">Формат</th><th style="width:6%">Тип</th><th style="width:4%">Ед.</th><th>Бюджет, ₽</th><th>CPM</th>
+    <th>Медиаохват</th><th>CR</th><th>CPV</th><th>Просмотры</th><th>Субсид.</th><th>Активные</th><th>50%+</th><th>Глубина</th>{% if has_mi %}<th>МИ</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for sec in sections %}
+    <tr class="section"><td colspan="{{ 15 if has_mi else 14 }}">{{ sec.name }}</td></tr>
+    {% for b in sec.blocks %}
+      <tr class="block"><td colspan="{{ 15 if has_mi else 14 }}">{{ b.title }}</td></tr>
+      {% for r in b.rows %}
+      <tr class="{{ 'cond' if r.is_conditional }}">
+        <td>{{ r.title or r.channel or "" }}{% if r.platform %} / {{ r.platform }}{% endif %}{% if r.is_conditional %} (условно){% endif %}</td>
+        <td>{{ r.format or "" }}</td><td>{{ r.content_type or "" }}</td>
+        <td class="n">{{ num(r.units) }}</td><td class="n">{{ num(r.budget) }}</td><td class="n">{{ dec(r.cpm) }}</td>
+        <td class="n">{{ num(r.reach) }}</td><td class="n">{{ pct(r.cr_view) }}</td><td class="n">{{ dec(r.cpv) }}</td>
+        <td class="n">{{ num(r.views) }}</td><td class="n">{{ num(r.subsidized) }}</td><td class="n">{{ num(r.active) }}</td>
+        <td class="n">{{ num(r.views50) }}</td><td class="n">{{ pct(r.depth) }}</td>{% if has_mi %}<td class="n">{{ dec(r.media_index) }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      {{ total_row("Итого: " ~ b.title, b.total, "total") }}
+    {% endfor %}
+    {{ total_row("ИТОГО " ~ sec.name, sec.total, "total") }}
+  {% endfor %}
+  {{ total_row("ИТОГО Digital", c.totals.digital, "grand") }}
+  {{ total_row("ИТОГО Другие каналы", c.totals.other, "grand") }}
+  {{ total_row("ОБЩИЙ ИТОГ", c.totals.all, "grand") }}
+  {{ total_row("в т.ч. вертикальные видео (Digital)", c.totals.vertical_digital, "total") }}
+  </tbody>
+</table>
+
+
+
+{% if opt_months %}
+<h2>План по месяцам и касса</h2>
+<table class="grid">
+  <thead><tr><th>Показатель</th>{% for mo in c.months %}<th>{{ mo.label }}</th>{% endfor %}<th>Итого</th></tr></thead>
+  <tbody>
+  {% for key, label in month_rows %}
+    <tr><td>{{ label }}</td>{% for mo in c.months %}<td class="n">{{ pct(mo[key] / 100) if key == 'share' else num(mo[key]) }}</td>{% endfor %}
+      <td class="n">{{ pct(sum_key(key) / 100) if key == 'share' else num(sum_key(key)) }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td>Касса (сдвиг +{{ version.cash_shift }})</td>{% for mo in c.months %}<td class="n">{{ num(mo.cash) }}</td>{% endfor %}<td class="n">{{ num(cash_total) }}</td></tr>
+  </tbody>
+</table>
+{% if cash_tail %}<div class="muted">Касса за пределами сетки: {% for x in cash_tail %}{{ x.label }} — {{ num(x.value) }} ₽{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+{% endif %}
+
+{% if opt_kpi %}
+<h2>Карточка ПК: проектные КПЭ</h2>
+<table class="grid">
+  <thead><tr><th>КПЭ</th><th>План года</th>{% for q in c.quarters %}<th>{{ q }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for k in kpis %}
+    <tr><td>{{ k.name }}</td><td class="n">{{ kpi_num(k.code, k.year) }}</td>{% for v in k.quarters %}<td class="n">{{ kpi_num(k.code, v) }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="muted">Стоимость: 1 МО — {{ dec(c.unit_costs.per_reach) }} ₽; субсидийного — {{ dec(c.unit_costs.per_subsidized) }} ₽; активного — {{ dec(c.unit_costs.per_active) }} ₽ (от общего бюджета)</div>
+{% endif %}
+
+{% if c.issues %}<h2>Замечания</h2><div class="issues">{% for i in c.issues %}• {{ i }}<br>{% endfor %}</div>{% endif %}
+
+<div id="footer" class="muted">MRKG · «{{ project.name }}» · версия «{{ version.label }}» · напечатано {{ printed }}{% if pdf %} · стр. <pdf:pagenumber> из <pdf:pagecount>{% endif %}</div>
+</body>
+</html>

@@ -4,3 +4,7 @@ __pycache__/
 .venv/
 node_modules/
 .env
+data/
+backend/.venv/
+.pytest_cache/
+frontend/node_modules/
