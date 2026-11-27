@@ -78,6 +78,7 @@ def to_calc_plan(s: Session, v: m.PlanVersion) -> Plan:
             exec_month=r.exec_month, start_date=r.start_date, pr_mode=r.pr_mode or "total",
             splits=[Split(n.get(x.audience_id), x.reach, x.media_index) for x in r.splits],
             manual=set(r.manual_fields or []), is_conditional=r.is_conditional,
+            to_organic=r.to_organic if r.to_organic is not None else True,
         ) for r in b.rows]
         blocks.append(Block(id=b.id, section=b.section, title=b.title, audience=n.get(b.audience_id),
                             content_type=n.get(b.content_type_id), rows=rows))

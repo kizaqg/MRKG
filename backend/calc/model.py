@@ -141,6 +141,7 @@ class Row:
     splits: list[Split] = field(default_factory=list)
     manual: set[str] = field(default_factory=set)  # расчётные поля, перезаписанные вручную
     is_conditional: bool = False
+    to_organic: bool = True            # платная строка входит в базу органики
     title: str | None = None
 
 

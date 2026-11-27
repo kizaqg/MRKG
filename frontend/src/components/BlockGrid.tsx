@@ -20,8 +20,8 @@ type Props = {
 
 // Колонки по разделам
 const SECTION_COLUMNS: Record<string, string[]> = {
-  PAID: ["channel", "format", "content_type", "scheme", "units", "budget", "cpm", "reach", "cr_view", "cpv", "views", "subsidized", "active", "views50", "depth", "is_conditional"],
-  ORGANIC: ["channel", "format", "scheme", "units", "org_pct", "org_per_unit", "reach", "views", "subsidized", "active", "views50", "depth", "is_conditional"],
+  PAID: ["channel", "format", "content_type", "scheme", "units", "budget", "cpm", "reach", "cr_view", "cpv", "views", "subsidized", "active", "views50", "depth", "to_organic", "is_conditional"],
+  ORGANIC: ["channel", "title", "format", "scheme", "units", "org_pct", "org_per_unit", "reach", "views", "subsidized", "active", "views50", "depth", "is_conditional"],
   TV: ["channel", "platform", "format", "scheme", "units", "budget", "views", "reach", "subsidized", "active", "views50", "exec_month", "is_conditional"],
   PR: ["channel", "title", "budget", "reach", "media_index", "pr_mode", "exec_month", "is_conditional"],
   OUTDOOR: ["title", "channel", "platform", "format", "budget", "reach", "start_date", "end_date", "is_conditional"],
@@ -119,6 +119,15 @@ export default function BlockGrid({ block, calcBlock, months, meta, dicts, readO
           onCellClicked: (p) => { if (!p.node.rowPinned) onRowAction("splits", p.data.raw); },
           cellStyle: { cursor: "pointer", color: "var(--mantine-color-indigo-6)" },
         });
+      } else if (key === "to_organic") {
+        cols.push({
+          headerName: "В органику", colId: key, width: 104,
+          editable: (p) => !readOnly && !p.node.rowPinned,
+          cellRenderer: "agCheckboxCellRenderer", cellEditor: "agCheckboxCellEditor",
+          valueGetter: (p) => (p.node?.rowPinned ? null : p.data.raw.to_organic !== false),
+          valueSetter: (p) => { save(p.data.raw.id, { to_organic: !!p.newValue }); return false; },
+          headerTooltip: "Строка входит в базу органики: % органики считается от МО платных строк своего формата с этой галочкой",
+        });
       } else if (key === "is_conditional") {
         cols.push({
           headerName: "Условно", colId: key, width: 90,
@@ -186,6 +195,7 @@ export default function BlockGrid({ block, calcBlock, months, meta, dicts, readO
         singleClickEdit
         stopEditingWhenCellsLoseFocus
         tooltipShowDelay={300}
+        suppressColumnVirtualisation
         rowClassRules={{ "row-conditional": (p) => !!p.data?.raw?.is_conditional }}
         defaultColDef={{ sortable: false, resizable: true, suppressMovable: true }}
       />

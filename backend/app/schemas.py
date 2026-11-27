@@ -103,6 +103,7 @@ class RowIn(Patch):
     pr_mode: str | None = None
     manual_fields: list[str] | None = None
     is_conditional: bool | None = None
+    to_organic: bool | None = None
     comment: str | None = None
     sort: int | None = None
 

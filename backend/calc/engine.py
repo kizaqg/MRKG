@@ -144,11 +144,14 @@ def calc_row(row: Row, block: Block, coefs: list[Coef], paid_reach_by_format: di
             if out[f] is None:
                 issues.append(f"Не заполнено: {name}")
     elif s == ORG_PCT:
+        # база: МО платных строк того же формата, отмеченных «В органику»
         base = paid_reach_by_format.get(row.format, 0.0)
         put("reach", base * _num(out["org_pct"]) / 100 if out["org_pct"] is not None else None)
         put("views", out["reach"])
         if out["org_pct"] is None:
             issues.append("Не заполнен норматив: % от платного МО")
+        if not base:
+            issues.append(f"Нет платных строк формата «{row.format or '—'}» в базе органики")
     elif s == ORG_UNIT:
         put("reach", _num(out["units"]) * _num(out["org_per_unit"]) if out["org_per_unit"] is not None else None)
         put("views", out["reach"])
@@ -219,7 +222,7 @@ def calc_plan(plan: Plan, coefs: list[Coef]) -> dict:
         for r in b.rows:
             res = calc_row(r, b, coefs, {})
             calculated[r.id] = res
-            if included(r):
+            if included(r) and r.to_organic:
                 paid_reach[r.format] = paid_reach.get(r.format, 0.0) + _num(res["reach"])
     for b in plan.blocks:
         for r in b.rows:
@@ -238,7 +241,7 @@ def calc_plan(plan: Plan, coefs: list[Coef]) -> dict:
             res["included"] = included(r)
             res.update({"channel": r.channel, "platform": r.platform, "format": r.format,
                         "content_type": r.content_type or b.content_type, "scheme": r.scheme,
-                        "is_conditional": r.is_conditional, "exec_month": r.exec_month,
+                        "is_conditional": r.is_conditional, "to_organic": r.to_organic, "exec_month": r.exec_month,
                         "title": r.title})
             rows_out.append(res)
             if res["included"]:

@@ -151,6 +151,8 @@ class PlanRow(Base):
     pr_mode: Mapped[str] = mapped_column(String(8), default="total")
     manual_fields: Mapped[list] = mapped_column(JSON, default=list)
     is_conditional: Mapped[bool] = mapped_column(Boolean, default=False)
+    # платная строка входит в базу органики (% от платного МО своего формата)
+    to_organic: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     comment: Mapped[str | None] = mapped_column(Text)
     sort: Mapped[int] = mapped_column(Integer, default=0)
     block: Mapped[PlanBlock] = relationship(back_populates="rows")

@@ -163,3 +163,25 @@ def test_share_sum_issue():
     p.shares[3] = 10
     r = calc_plan(p, COEFS)
     assert any("Сумма %" in i for i in r["issues"])
+
+
+def test_organic_base_all_paid_rows_by_format():
+    # Решение после Этапа 3: база органики — все платные строки формата (включая подкасты)
+    r = calc_plan(build(seed("Знание")), COEFS)
+    org = next(b for b in r["blocks"] if b["section"] == "ORGANIC")["rows"]
+    assert org[0]["reach"] == pytest.approx(1_800_000)   # гориз.: (15 млн × 4) × 3%
+    assert org[2]["reach"] == pytest.approx(960_000)     # верт.: (9+9+7+7 млн) × 3%
+
+
+def test_organic_exclude_paid_row():
+    # Галочка «В органику» снята у подкастов → база как в файле (только лекции)
+    p = build(seed("Знание"))
+    for b in p.blocks:
+        if b.content_type == "Подкаст":
+            for row in b.rows:
+                row.to_organic = False
+    r = calc_plan(p, COEFS)
+    org = next(b for b in r["blocks"] if b["section"] == "ORGANIC")["rows"]
+    assert org[0]["reach"] == pytest.approx(900_000)     # как в файле: G45
+    assert org[2]["reach"] == pytest.approx(540_000)     # как в файле: G47
+    assert r["totals"]["all"]["reach"] == pytest.approx(137_838_000)  # как в файле: G70
