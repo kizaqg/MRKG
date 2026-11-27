@@ -1,0 +1,14 @@
+/* Цвета ячеек редактора: ввод — белый, расчёт — серый, ручная правка расчёта — жёлтый */
+.cell-input { background: var(--mantine-color-body); }
+.cell-calc { background: light-dark(#f1f3f5, #25262b); color: light-dark(#495057, #c1c2c5); }
+.cell-manual { background: light-dark(#fff3bf, #5c4a00) !important; }
+.cell-issue { box-shadow: inset 0 0 0 1px #fa5252; }
+.row-conditional { font-style: italic; opacity: 0.7; }
+.ag-row-pinned { font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.section-title { border-left: 4px solid var(--mantine-color-indigo-6); padding-left: 8px; }
+table.months td, table.months th { white-space: nowrap; }
+/* AG Grid в режиме autoHeight резервирует место под «нет строк» — убираем пустую полосу */
+.ag-layout-auto-height .ag-center-cols-viewport,
+.ag-layout-auto-height .ag-center-cols-container,
+.ag-grid-scrolling-rows.ag-layout-auto-height { min-height: 0 !important; }
