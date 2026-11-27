@@ -8,3 +8,4 @@ data/
 backend/.venv/
 .pytest_cache/
 frontend/node_modules/
+frontend/*.tsbuildinfo
