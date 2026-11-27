@@ -103,7 +103,8 @@ def _totals_compare(file_total: dict | None, calc: dict) -> list[dict]:
         return []
     prog = calc["totals"]["all"]
     return [{"field": f, "field_name": FIELD_NAMES[f], "file": file_total.get(f), "program": prog.get(f),
-             "match": not _differs(file_total.get(f), prog.get(f))}
+             # для итогов сверка строгая: расхождение больше 0,5 — уже «отличается»
+             "match": abs((file_total.get(f) or 0) - (prog.get(f) or 0)) <= 0.5}
             for f in ("budget", "reach", "subsidized", "active", "views50") if file_total.get(f) is not None]
 
 

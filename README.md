@@ -24,6 +24,7 @@
 | Backend (API) | `backend/app/` | FastAPI: проекты, версии, строки, справочники, коэффициенты, экспорт |
 | БД и миграции | `backend/app/models.py`, `backend/migrations/` | SQLAlchemy + Alembic. По умолчанию SQLite, сервер — через `MRKG_DATABASE_URL` |
 | Печать, PDF, Excel | `backend/app/exports/` | Один HTML-шаблон для печати и PDF; Excel через openpyxl |
+| Импорт МП | `backend/app/imports/` | `readers.py` — парсеры форматов, `detect.py` — автоопределение структуры, `service.py` — мастер, сохранение, отчёт |
 | Тестовые данные | `backend/app/seed_data.py` | Справочники, коэффициенты, бенчмарки и три МП из ваших файлов |
 | Интерфейс | `frontend/src/` | React + Mantine + AG Grid. Собранная версия — `frontend/dist/` (лежит в репозитории) |
 | Тесты | `backend/tests/` | Проверки ядра на цифрах ваших МП и сквозные проверки API |
@@ -57,8 +58,8 @@ cd frontend && npm run build                    # собрать интерфе�
 |---|---|---|
 | 1 | Инвентаризация параметров МП | завершён → [docs/stage1-inventory.md](docs/stage1-inventory.md) |
 | 2 | Решения по составу, модель данных, стек, макеты экранов | согласован → [docs/stage2-design.md](docs/stage2-design.md) |
-| 3 | MVP: ядро и ввод МП, печать, экспорт PDF/Excel | готов, на тестировании → [docs/stage3-mvp.md](docs/stage3-mvp.md) |
-| 4 | Импорт прошлых МП | не начат |
+| 3 | MVP: ядро и ввод МП, печать, экспорт PDF/Excel | готов → [docs/stage3-mvp.md](docs/stage3-mvp.md) |
+| 4 | Импорт прошлых МП | готов, на тестировании → [docs/stage4-import.md](docs/stage4-import.md) |
 | 5 | Аналитические выгрузки и план/факт | не начат |
 | 6 | Администрирование | не начат |
 | 7 | Упаковка и путь в облако | не начат |

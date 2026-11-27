@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 UPLOADS = sorted(glob.glob("/root/.claude/uploads/*/*.xlsx")) + sorted(glob.glob(os.path.join(os.path.dirname(__file__), "data", "*.xlsx")))
-pytestmark = pytest.mark.skipif(not UPLOADS, reason="нет файлов МП для проверки импорта")
+needs_files = pytest.mark.skipif(not UPLOADS, reason="нет файлов МП для проверки импорта")
 
 EXPECTED = {  # название → (строк данных, МО, активные, субсидийные — как в строке «ОБЩИЙ ИТОГ» файла)
     "День Молодёжи 2027": (14, 19_329_000, 522_506.5, 462_342),
@@ -27,6 +27,7 @@ def client():
         yield c
 
 
+@needs_files
 @pytest.mark.parametrize("path", UPLOADS)
 def test_import_file(client, path):
     with open(path, "rb") as f:
@@ -48,6 +49,7 @@ def test_import_file(client, path):
     assert v["status"] == "draft" and v["project"]["name"] == name
 
 
+@needs_files
 def test_mapping_override_and_template(client):
     path = UPLOADS[0]
     with open(path, "rb") as f:
@@ -80,3 +82,25 @@ def test_csv_import(client):
 def test_unsupported_format(client):
     r = client.post("/api/imports", files={"file": ("mp.pdf", b"%PDF-1.4")})
     assert r.status_code == 422 and "PDF" in r.json()["detail"]
+
+
+def test_docx_table_import(client):
+    import io
+
+    import docx
+
+    d = docx.Document()
+    d.add_paragraph("Название проекта: Тест Word")
+    t = d.add_table(rows=3, cols=6)
+    for i, h in enumerate(["Аудитория", "Канал продвижения", "Формат", "CPM", "Медиаохват", "CR% imp - MO"]):
+        t.cell(0, i).text = h
+    for i, v in enumerate(["Студенты", "VK", "Вертикальные видео", "99", "1 000 000", "0,9"]):
+        t.cell(1, i).text = v
+    for i, v in enumerate(["ИТОГО", "", "", "", "1 000 000", ""]):
+        t.cell(2, i).text = v
+    buf = io.BytesIO()
+    d.save(buf)
+    r = client.post("/api/imports", files={"file": ("mp.docx", buf.getvalue())}).json()
+    a = r["analysis"]
+    assert a["preview"]["rows_included"] == 1
+    assert a["preview"]["budget"]["marketing"] == pytest.approx(99_000)
