@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import catalog, coefficients, exports, plans
+from .api import catalog, coefficients, exports, imports, plans
 from .config import BACKEND_DIR, settings
 
 
@@ -38,7 +38,7 @@ app = FastAPI(title="MRKG API", version="0.3.0", lifespan=lifespan,
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
-for r in (catalog.router, coefficients.router, plans.router, exports.router):
+for r in (catalog.router, coefficients.router, plans.router, exports.router, imports.router):
     app.include_router(r)
 
 

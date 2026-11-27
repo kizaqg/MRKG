@@ -193,3 +193,26 @@ class Benchmark(Base):
     active: Mapped[float | None] = mapped_column(Num)
     depth: Mapped[float | None] = mapped_column(Num)
     comment: Mapped[str | None] = mapped_column(Text)
+
+
+# --- Импорт ---------------------------------------------------------------------
+
+class ImportTemplate(Base, TimestampMixin):
+    """Шаблон сопоставления: заголовок колонки файла → поле МП (и выбранный лист)."""
+    __tablename__ = "import_template"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class ImportJob(Base, TimestampMixin):
+    """Один импорт файла: настройки мастера, результат и отчёт."""
+    __tablename__ = "import_job"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    stored_path: Mapped[str] = mapped_column(String(1024))
+    status: Mapped[str] = mapped_column(String(16), default="draft")   # draft | done
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("import_template.id", ondelete="SET NULL"))
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    report: Mapped[dict | None] = mapped_column(JSON)
+    version_id: Mapped[int | None] = mapped_column(ForeignKey("plan_version.id", ondelete="SET NULL"))
