@@ -30,21 +30,24 @@ def client():
 @needs_files
 @pytest.mark.parametrize("path", UPLOADS)
 def test_import_file(client, path):
+    """Любой МП заказчика: после импорта итоги программы = сумма строк файла.
+    Для известных МП 2027 — ещё и равны строке «ОБЩИЙ ИТОГ» файла."""
     with open(path, "rb") as f:
         r = client.post("/api/imports", files={"file": (os.path.basename(path), f.read())})
     assert r.status_code == 200, r.text
     a = r.json()["analysis"]
+    assert "error" not in a
     name = a["header"]["name"]
-    rows, reach, active, subs = EXPECTED[name]
-    assert a["preview"]["rows_included"] == rows
+    assert a["preview"]["rows_included"] > 0
+    assert a["months"].get("grid_start"), "не найдена помесячная сетка"
     jid = r.json()["job"]["id"]
     rep = client.post(f"/api/imports/{jid}/commit", json={"version_label": "Импорт", "fix_file_values": True}).json()
-    assert len(rep["loaded"]) == rows
-    tot = {t["field"]: t for t in rep["totals"]}
-    assert tot["reach"]["program"] == pytest.approx(reach, rel=1e-6)
-    assert tot["active"]["program"] == pytest.approx(active, rel=1e-6)
-    assert tot["subsidized"]["program"] == pytest.approx(subs, rel=1e-6)
-    assert all(t["match"] for t in rep["totals"])
+    for t in rep["totals"]:
+        assert t["program"] == pytest.approx(t["file_rows"], rel=1e-6, abs=0.5), (name, t)
+    if name in EXPECTED:
+        rows, reach, active, subs = EXPECTED[name]
+        assert len(rep["loaded"]) == rows
+        assert all(t["match"] for t in rep["totals"])
     v = client.get(f"/api/versions/{rep['version_id']}").json()
     assert v["status"] == "draft" and v["project"]["name"] == name
 

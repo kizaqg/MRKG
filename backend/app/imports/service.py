@@ -98,11 +98,17 @@ def _row_diffs(analysis: dict, calc: dict) -> list[dict]:
     return out
 
 
-def _totals_compare(file_total: dict | None, calc: dict) -> list[dict]:
+def _totals_compare(file_total: dict | None, calc: dict, analysis: dict | None = None) -> list[dict]:
     if not file_total:
         return []
     prog = calc["totals"]["all"]
-    return [{"field": f, "field_name": FIELD_NAMES[f], "file": file_total.get(f), "program": prog.get(f),
+    rows = _included_rows(analysis) if analysis else []
+
+    def rows_sum(f):
+        vals = [r["file"].get(f) for r in rows]
+        return sum(v for v in vals if v is not None) if rows else None
+    return [{"field": f, "field_name": FIELD_NAMES[f], "file": file_total.get(f), "file_rows": rows_sum(f),
+             "program": prog.get(f),
              # для итогов сверка строгая: расхождение больше 0,5 — уже «отличается»
              "match": abs((file_total.get(f) or 0) - (prog.get(f) or 0)) <= 0.5}
             for f in ("budget", "reach", "subsidized", "active", "views50") if file_total.get(f) is not None]
@@ -155,7 +161,7 @@ def analyze(s: Session, job: m.ImportJob) -> dict:
     analysis["preview"] = {
         "coef_set": cs.title if cs else None,
         "budget": calc["budget"],
-        "totals": _totals_compare(analysis.get("file_total"), calc),
+        "totals": _totals_compare(analysis.get("file_total"), calc, analysis),
         "row_diffs": _row_diffs(analysis, calc),
         "issues": calc["issues"],
         "rows_included": len(_included_rows(analysis)),
@@ -285,7 +291,7 @@ def commit(s: Session, job: m.ImportJob, opts: dict) -> dict:
         "months_found": bool(mo.get("labels")),
         "fixed_values": fixed, "fix_file_values": fix,
         "created_dicts": created_dicts,
-        "totals": _totals_compare(analysis.get("file_total"), calc),
+        "totals": _totals_compare(analysis.get("file_total"), calc, analysis),
         "issues": calc["issues"],
     }
     if opts.get("save_template_name"):

@@ -62,8 +62,8 @@ NUMERIC_FIELDS = [
 SCHEME_INPUTS = {
     CPM: ["units", "cpm", "reach", "cr_view", "depth"],
     CPV: ["units", "budget", "cpv", "reach", "depth"],
-    ORG_PCT: ["units", "org_pct", "depth"],
-    ORG_UNIT: ["units", "org_per_unit", "depth"],
+    ORG_PCT: ["units", "budget", "org_pct", "depth"],
+    ORG_UNIT: ["units", "budget", "org_per_unit", "depth"],
     VIEWS: ["units", "budget", "views", "depth"],
     PR_SCHEME: ["budget", "reach", "media_index"],
     MANUAL: ["units", "budget", "cpm", "reach", "cr_view", "cpv", "views",

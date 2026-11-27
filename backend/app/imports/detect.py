@@ -50,6 +50,7 @@ HEADER_LABELS = {
     "субсидия": "subsidy_source", "источник субсидии": "subsidy_source",
     "бюджет проект": "budget_project", "бюджет проекта": "budget_project",
     "срок проведения": "project_period", "период проекта": "project_period", "дата проведения": "project_period",
+    "срок окончания": "project_end", "дата окончания": "project_end",
     "год": "year", "квартал": "quarter",
 }
 INLINE_LABELS = {"ломы": "loms", "описание проекта": "description"}  # «ЛОМы:\nтекст» в одной ячейке
@@ -176,10 +177,22 @@ def header_fields(values: list[list], first_header: int) -> dict:
             raw = cell.replace("\xa0", " ").strip()
             low = raw.lower()
             for label, field in INLINE_LABELS.items():
-                if low.startswith(label) and "\n" in raw and field not in out:
-                    out[field] = raw.split("\n", 1)[1].strip()
+                if low.startswith(label) and field not in out:
+                    if "\n" in raw and raw.split("\n", 1)[1].strip():
+                        out[field] = raw.split("\n", 1)[1].strip()
+                    else:
+                        # подпись отдельно («ЛОМы/Предприятия»), текст — в ячейке ниже
+                        below = values[r + 1][ci] if r + 1 < first_header and ci < len(values[r + 1]) else None
+                        if isinstance(below, str) and below.strip():
+                            out[field] = below.strip()
             key = norm(raw)
             field = HEADER_LABELS.get(key)
+            if field is None:
+                # «Бюджет проект 26-27:» → «бюджет проект»: подпись начинается с известной
+                for lab in sorted(HEADER_LABELS, key=len, reverse=True):
+                    if len(lab) >= 8 and key.startswith(lab + " "):
+                        field = HEADER_LABELS[lab]
+                        break
             if field and field not in out:
                 val = next((x for x in row[ci + 1:] if x not in (None, "")), None)
                 if val is not None:
@@ -204,6 +217,10 @@ def header_fields(values: list[list], first_header: int) -> dict:
         a, b = _parse_period(out["project_period"])
         res["project_start"], res["project_end"] = a, b
         res["project_period_raw"] = str(out["project_period"])
+    if "project_end" in out:
+        _, b = _parse_period(out["project_end"])
+        if b:
+            res["project_end"] = b
     if "year" in out:
         res["year"] = int(to_num(out["year"]) or 0) or None
     if "quarter" in out:
@@ -212,14 +229,36 @@ def header_fields(values: list[list], first_header: int) -> dict:
     return res
 
 
-def months_info(values: list[list], header_row: int) -> dict:
-    """Помесячная сетка: колонки «% Январь 2027» и доли из первой строки данных под ними."""
+def months_info(values: list[list], header_row: int, head: dict | None = None) -> dict:
+    """Помесячная сетка и доли из первой строки данных под заголовками месяцев.
+    Поддерживаются заголовки «% Январь 2027» и «Январь %» (год — из шапки МП
+    или по дате старта проекта; после декабря год увеличивается)."""
+    head = head or {}
     hdr = values[header_row]
     cols = []
+    named = []   # (колонка, номер месяца) без года
     for ci, cell in enumerate(hdr):
-        m = re.match(r"^%\s*([а-яё]+)\s+(\d{4})", norm(cell))
+        s = norm(cell)
+        m = re.match(r"^%\s*([а-яё]+)\s+(\d{4})", s)
         if m and m.group(1) in MONTHS:
             cols.append((ci, date(int(m.group(2)), MONTHS.index(m.group(1)) + 1, 1)))
+            continue
+        m = re.match(r"^([а-яё]+)\s*%$", s)
+        if m and m.group(1) in MONTHS:
+            named.append((ci, MONTHS.index(m.group(1)) + 1))
+    if not cols and named:
+        first_month = named[0][1]
+        start = head.get("project_start")
+        if isinstance(start, date):
+            year = start.year if start.month >= first_month else start.year - 1
+        else:
+            year = head.get("year") or date.today().year
+        prev = 0
+        for ci, mo in named[:12]:
+            if mo < prev:
+                year += 1
+            prev = mo
+            cols.append((ci, date(year, mo, 1)))
     if not cols:
         return {}
     shares = []
@@ -268,7 +307,7 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
         c["samples"] = [s if isinstance(s, (int, float)) else str(s)[:40] for s in c["samples"]]
 
     head = header_fields(values, first)
-    months = months_info(values, first)
+    months = months_info(values, first, head)
 
     def cell(r, field, src=values):
         ci = fmap.get(field)
@@ -279,6 +318,7 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
     rows_out, blocks = [], []
     file_totals = []
     section_hint = None
+    hint_pending = False
     open_blocks: dict[str, dict] = {}   # раздел → открытый блок (до итога или заголовка)
     row_overrides = config.get("rows") or {}
     after_grand = False
@@ -304,6 +344,10 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
             continue
         if r in headers:
             close_block()
+            if hint_pending:
+                hint_pending = False      # заголовок сразу после «Органика» — подсказка действует
+            else:
+                section_hint = None       # новый блок таблицы без подписи раздела
             rows_out.append({**base, "kind": "header", "reason": "строка заголовков"})
             continue
         nums = {f: to_num(cell(r, f)) for f in METRIC_FIELDS + ["units", "cpm", "cpv", "cr_view", "depth"]}
@@ -320,6 +364,7 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
             if len(texts) == 1 and not any(v not in (None, "") for v in row[1:]):
                 low = norm(first_text)
                 section_hint = "ORGANIC" if "органик" in low else ("OTHER" if "друг" in low else section_hint)
+                hint_pending = True
                 close_block()
                 rows_out.append({**base, "kind": "title", "reason": "заголовок раздела"})
             elif any(v not in (None, "") for v in row):
@@ -348,6 +393,8 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
             section = "BLOGGERS"
         elif norm(aud) == "органика" or section_hint == "ORGANIC":
             section = "ORGANIC"
+        elif norm(aud) == "другие каналы" or section_hint == "OTHER":
+            section = "CUSTOM"    # партнёрские и прочие каналы: Вузы, Школы, ИРИ, Сферум…
         else:
             section = "PAID"
         units_raw = cell(r, "units")
@@ -387,7 +434,8 @@ def classify(sheet: dict, platforms: set[str], config: dict | None = None) -> di
             title = (aud if aud and norm(aud) not in ("органика", "другие каналы") else None)
             block = {"key": f"b{r + 1}", "section": section, "audience": aud, "content_type": None,
                      "title": " — ".join(x for x in (title, ct) if x) or
-                     {"ORGANIC": "Органика", "TV": "ТВ", "PR": "PR", "OUTDOOR": "Наружка", "BLOGGERS": "Блогеры"}.get(section, "Размещения")}
+                     {"ORGANIC": "Органика", "TV": "ТВ", "PR": "PR", "OUTDOOR": "Наружка", "BLOGGERS": "Блогеры",
+                      "CUSTOM": "Другие каналы"}.get(section, "Размещения")}
             open_blocks[section] = block
         if ct and not block["content_type"] and section == "PAID":
             block["content_type"] = ct

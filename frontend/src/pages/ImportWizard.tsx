@@ -201,14 +201,19 @@ function PreviewTotals({ preview }: { preview: any }) {
         <Text size="sm">Бюджет маркетинг: <b>{fmtMoney(preview.budget.marketing)}</b></Text>
       </Group>
       <Table fz="sm" withTableBorder>
-        <Table.Thead><Table.Tr><Table.Th>Показатель</Table.Th><Table.Th className="num">«ОБЩИЙ ИТОГ» в файле</Table.Th><Table.Th className="num">Программа</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+        <Table.Thead><Table.Tr><Table.Th>Показатель</Table.Th><Table.Th className="num">«ОБЩИЙ ИТОГ» в файле</Table.Th><Table.Th className="num">Сумма строк файла</Table.Th><Table.Th className="num">Программа</Table.Th><Table.Th /></Table.Tr></Table.Thead>
         <Table.Tbody>
           {preview.totals.map((t: any) => (
-            <Table.Tr key={t.field}><Table.Td>{t.field_name}</Table.Td><Table.Td className="num">{fmtInt(t.file)}</Table.Td><Table.Td className="num">{fmtInt(t.program)}</Table.Td>
+            <Table.Tr key={t.field}><Table.Td>{t.field_name}</Table.Td><Table.Td className="num">{fmtInt(t.file)}</Table.Td>
+              <Table.Td className="num" c={t.file_rows != null && Math.abs(t.file_rows - t.file) > 0.5 ? "orange" : undefined}>{fmtInt(t.file_rows)}</Table.Td>
+              <Table.Td className="num">{fmtInt(t.program)}</Table.Td>
               <Table.Td>{t.match ? <IconCheck size={16} color="green" /> : <IconX size={16} color="orange" />}</Table.Td></Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
+      {preview.totals.some((t: any) => t.file_rows != null && Math.abs(t.file_rows - t.file) > 0.5) && (
+        <Text size="xs" c="orange" mt={4}>Итог в файле не равен сумме его строк (оранжевым) — итоговая формула файла учитывает не все строки. Программа считает итог как сумму всех строк.</Text>
+      )}
     </Paper>
   );
 }
@@ -275,10 +280,12 @@ export function ImportReport({ report, filename }: { report: any; filename: stri
       {report.totals.length > 0 && (
         <Paper withBorder p="sm">
           <Title order={5} mb={4}>Сверка итогов после сохранения</Title>
-          <Table fz="sm"><Table.Thead><Table.Tr><Table.Th>Показатель</Table.Th><Table.Th className="num">Файл</Table.Th><Table.Th className="num">МП в программе</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+          <Table fz="sm"><Table.Thead><Table.Tr><Table.Th>Показатель</Table.Th><Table.Th className="num">«ОБЩИЙ ИТОГ» файла</Table.Th><Table.Th className="num">Сумма строк файла</Table.Th><Table.Th className="num">МП в программе</Table.Th><Table.Th /></Table.Tr></Table.Thead>
             <Table.Tbody>{report.totals.map((t: any) => (
-              <Table.Tr key={t.field}><Table.Td>{t.field_name}</Table.Td><Table.Td className="num">{fmtInt(t.file)}</Table.Td><Table.Td className="num">{fmtInt(t.program)}</Table.Td>
-                <Table.Td>{t.match ? <Badge color="green" variant="light">совпадает</Badge> : <Badge color="orange" variant="light">отличается</Badge>}</Table.Td></Table.Tr>))}
+              <Table.Tr key={t.field}><Table.Td>{t.field_name}</Table.Td><Table.Td className="num">{fmtInt(t.file)}</Table.Td><Table.Td className="num">{fmtInt(t.file_rows)}</Table.Td><Table.Td className="num">{fmtInt(t.program)}</Table.Td>
+                <Table.Td>{t.match ? <Badge color="green" variant="light">совпадает</Badge>
+                  : t.file_rows != null && Math.abs(t.file_rows - t.program) <= 0.5 ? <Badge color="orange" variant="light">итог файла ≠ сумме строк</Badge>
+                  : <Badge color="red" variant="light">отличается</Badge>}</Table.Td></Table.Tr>))}
             </Table.Tbody></Table>
         </Paper>
       )}
